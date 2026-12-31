@@ -34,6 +34,12 @@ async function survey(name: string) {
     return page
   }
   const first = seeds.has(name) ? await visit(seeds.get(name)!) : undefined
+  if (seeds.has(name)) {
+    const all = first ? readPage(first.body, today) : []
+    const text = (first?.body ?? '').replace(/<(script|style)\b[\s\S]*?<\/\1>|<[^>]+>/gi, '\n').split('\n').map(l => l.trim()).filter(Boolean)
+    const at = Math.max(0, text.findIndex(l => /çorba/i.test(l)) - 6)
+    out.push(`DBG ${name} bytes=${first?.body.length} dated=${all.length} ${all.at(-1)?.date ?? ''}` + (all.length < 3 ? ` | ${text.slice(at, at + 14).join(' | ').slice(0, 400)}` : ''))
+  }
   if (first) for (const u of links(first).slice(0, 4)) await visit(u)
   if ((best?.menus.length ?? 0) < 5) {
     const pages = await Promise.all(guesses(name).map(visit))

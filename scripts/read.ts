@@ -81,10 +81,12 @@ function toMenu(date: string, lines: string[]): ListedMenu | undefined {
   for (const line of listed) {
     const text = tidy(line)
     if (!text || weekdays.includes(lower(text))) continue
-    const total = text.match(totalLine)
+    const total = figure ? [text, String(figure)] : text.match(totalLine)
     const last = dishes.at(-1)
-    if (onlyCalories.test(text) && last && !last.kcal && dishes.length) {
-      last.kcal = Number(text.match(/\d+/)![0])
+    const figure = onlyCalories.test(text) ? Number(text.match(/\d+/)![0]) : 0
+    // A lone figure belongs to the dish above it, unless it is too big to be one dish.
+    if (figure && figure < 700 && last && !last.kcal && (figure < 400 || dishes.some(dish => dish.kcal))) {
+      last.kcal = figure
       continue
     }
     if (total) {
@@ -131,8 +133,8 @@ function readColumns(table: HTMLElement, today: string): ListedMenu[] {
 
 /** Finds every dated menu on a page, whether it is laid out as a list, a table or a calendar. */
 export function readPage(body: string, today: string): ListedMenu[] {
-  const page = parse(body.replace(/<!--[\s\S]*?-->/g, ''))
-  for (const element of page.querySelectorAll('script, style, nav, select, footer')) element.remove()
+  // Strip these as text: a malformed page must not take its menu down with them.
+  const page = parse(body.replace(/<!--[\s\S]*?-->|<(script|style|select)\b[\s\S]*?<\/\1>/gi, ' '))
   const found: ListedMenu[] = []
   for (const table of page.querySelectorAll('table')) {
     const calendar = table.querySelectorAll('tr').some(row =>
