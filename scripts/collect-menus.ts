@@ -9,7 +9,7 @@ const file = new URL('../src/menus.json', import.meta.url)
 const menus: Menus = JSON.parse(await readFile(file, 'utf8'))
 const now = istanbulNow()
 // Trakya serves one month per address; other months can be asked for by date.
-const today = process.argv[2] ?? now.date
+const today = process.argv.slice(2).find(arg => /^\d{4}-/.test(arg)) ?? now.date
 
 async function read({ url, read }: Source): Promise<ListedMenu[]> {
   const response = await fetch(url, {
