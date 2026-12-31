@@ -8,7 +8,8 @@ permissions:
 jobs:
   survey:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    env: { UV_THREADPOOL_SIZE: 64 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

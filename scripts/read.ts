@@ -12,6 +12,8 @@ const months = ['ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz'
 const weekdays = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi']
 const food = /çorba|pilav|makarna|ayran|köfte|kebab|kebap|tavuk|yoğurt|salata|fasul|nohut|tatlı|meyve|börek|cacık|komposto|turşu|sote|dolma|mantı|pide/i
 const closed = /tatil|yılbaşı|bayram|bilgi yok|menü yok/
+/** Page furniture that means the list is over. */
+const pageEnd = /copyright|©|çerez|kabul et|afiyet olsun|tüm hakları|^(?:next|previous|önceki|sonraki)\b/i
 
 export const tidy = (text: string) => text.replace(/[\s\u00a0\u200b]+/g, ' ').trim()
 
@@ -81,6 +83,7 @@ function toMenu(date: string, lines: string[]): ListedMenu | undefined {
   for (const line of listed) {
     const text = tidy(line)
     if (!text || weekdays.includes(lower(text))) continue
+    if (pageEnd.test(text)) break
     const last = dishes.at(-1)
     const figure = onlyCalories.test(text) ? Number(text.match(/\d+/)![0]) : 0
     // A lone figure belongs to the dish above it, unless it is too big to be one dish.
@@ -91,7 +94,8 @@ function toMenu(date: string, lines: string[]): ListedMenu | undefined {
     const total = figure ? [text, String(figure)] : text.match(totalLine)
     if (total) {
       const value = Number(total[1] ?? total[2])
-      if (Math.abs(value) >= 400) postedTotal = value
+      // KTÜ posts -5000; anything else outside one meal is a stray number.
+      if (value === -5000 || (value >= 400 && value <= 2500)) postedTotal = value
       continue
     }
     if (dishes.length >= 6) break
