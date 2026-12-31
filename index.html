@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yemekhane Kupası</title>
+    <meta name="description" content="Üniversiteler her gün 12.30'da at yarışı gibi koşuyor, yakıtları o günün yemekhane menüsü." />
+    <meta property="og:title" content="Yemekhane Kupası" />
+    <meta property="og:description" content="Üniversiteler her gün 12.30'da yemekhane menüleriyle yarışıyor." />
+    <meta name="theme-color" content="#0b1f66" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  </head>
+  <body>
+    <header>
+      <h1>Yemekhane Kupası</h1>
+      <p>Üniversiteler her gün 12.30'da koşuyor. Yakıtları o günün menüsü.</p>
+    </header>
+
+    <main>
+      <section class="set" aria-label="Yarış ekranı">
+        <div class="screen">
+          <canvas id="track" role="img"></canvas>
+          <span id="bug" class="bug"></span>
+          <span id="clock" class="clock"></span>
+          <p id="call" class="call" role="status"></p>
+        </div>
+        <div class="controls">
+          <p id="next"></p>
+          <button id="replay" type="button" hidden></button>
+          <button id="skip" type="button" hidden>Sonuca geç</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="order-title" id="order-section">
+        <h2 id="order-title"></h2>
+        <ol id="order"></ol>
+      </section>
+
+      <section aria-labelledby="paddock-title">
+        <h2 id="paddock-title">Padok</h2>
+        <p>Bir at tut. Tuttuğun at ekranda işaretlenir.</p>
+        <ul id="paddock"></ul>
+      </section>
+
+      <section aria-labelledby="season-title">
+        <h2 id="season-title">Puan durumu</h2>
+        <p id="season-empty"></p>
+        <table id="season" hidden>
+          <thead><tr><th scope="col">At</th><th scope="col">Koşu</th><th scope="col">Birincilik</th><th scope="col">Puan</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="rules-title" class="rules">
+        <h2 id="rules-title">Yarış nasıl koşulur?</h2>
+        <p>Pistin dört bölümü tepsinin dört gözü: çorba, ana yemek, pilav ya da makarna, son çeşit. At her bölümde o yemeğin kalorisi kadar güçlüdür.</p>
+        <p>Menüsü 1000 kaloriyi geçen ata son bölümde rehavet çöker. Küçük bir günlük şans payı da var, herkes için aynı.</p>
+        <p>Sitesinde toplam kaloriyi eksi yazan üniversitenin atı geri geri koşar.</p>
+        <p>Kalorisini yayımlamayan yemekler için başka üniversitelerin aynı yemeğe verdiği değeri kullanırız. Bunlar “tahmini” diye işaretli.</p>
+        <p>Menü olmayan günlerde eski bir yarış yeniden yayımlanır. Para, oran, bahis yok.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Menüler üniversitelerin herkese açık sayfalarından günde birkaç kez okunur. Yanlış okunmuş olabilir. Üniversitelerle bir bağlantımız yoktur, resmî menü için kendi sitelerine bakın.</p>
+      <p><a href="https://github.com/rhgod/lunch-cup">Kod GitHub'da</a></p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

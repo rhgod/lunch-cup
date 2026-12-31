@@ -53,3 +53,5 @@ export const horses: Horse[] = stable.map(([id, name, university, menuUrl], inde
   coat: coats[index % coats.length],
   silk: silks[index % silks.length],
 }))
+
+export const horseById = Object.fromEntries(horses.map(horse => [horse.id, horse]))
