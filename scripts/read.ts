@@ -15,7 +15,7 @@ const closed = /tatil|yılbaşı|bayram|bilgi yok|menü yok/
 /** Page furniture that means the list is over. */
 const pageEnd = /copyright|©|çerez|kabul et|afiyet olsun|tüm hakları|^(?:next|previous|önceki|sonraki)\b/i
 /** Headings that sit between a date and its dishes, or right after them. */
-const heading = /^(?:(?:öğle|akşam)(?: yemeği)?|restaurant|restoran|kalori|standart menü|toplam kalori:?)$|yemek (?:listesi|menüsü)|yemekhane|kampüs|yerleşke|mahalle|daire|güncelleme|rezervasyon|oynatıcı|^konum|para yükle/i
+const heading = /^(?:(?:öğle|akşam)(?: yemeği)?|öğlen|ana yemek|yardımcı yemek|star|menüyü puanla|seçmeli.*|vejetaryen.*|[a-d]\)|restaurant|restoran|kalori|standart menü|toplam kalori:?)$|yemek (?:listesi|menüsü)|yemekhane|kampüs|yerleşke|mahalle|daire|güncelleme|rezervasyon|oynatıcı|^konum|para yükle/i
 const breakfast = /zeytin(?!yağ)|reçel|haşlanmış yumurta/i
 
 export const tidy = (text: string) => text.replace(/[\s\u00a0\u200b]+/g, ' ').trim()
@@ -54,7 +54,7 @@ const calories = /(\d{2,4})\s*(?:kcal|kkal|kalori|kal|cal)(?!\p{L})\.?/iu
 
 /** Reads "Et Haşlama 290 Kcal / Adana Kebap": the first choice, without allergen numbers. */
 export function readDish(text: string): ListedDish | null {
-  const choice = tidy(text).split(/ \/ | veya /i)[0]
+  const choice = tidy(text).split(/ \/ | veya /i)[0].replace(/\([A-Z]\)|~/g, ' ')
   const kcal = choice.match(calories)
   const name = tidy(choice.replace(calories, '').replace(/\(\s*[\d,.\s-]*\)/g, '').replace(/^[-•*:\d.)\s]+|[-•*:~(\s]+$|\s+[\d/]{3,}$|\s*\([A-Z,]*\)?\s*~?$/g, ''))
   if (!/\p{L}{3}/u.test(name) || name.length > 60) return null
@@ -110,7 +110,7 @@ function toMenu(date: string, lines: string[]): Found | undefined {
     }
     if (dishes.length >= 6) break
     const dish = readDish(text)
-    if (dish) dishes.push(dish)
+    if (dish && !dishes.some(other => other.name === dish.name)) dishes.push(dish)
   }
   if (dishes.length < 2 || !dishes.some(dish => food.test(dish.name))) return undefined
   return { date, listed: dishes, ...(postedTotal ? { postedTotal } : {}) }
