@@ -169,8 +169,9 @@ export function readPage(body: string, today: string): ListedMenu[] {
   const page = parse(body.replace(/<!--[\s\S]*?-->|<(script|style|select)\b[\s\S]*?<\/\1>/gi, ' '))
   const found: Found[] = []
   for (const table of page.querySelectorAll('table')) {
+    // Different dates side by side; a holiday row may repeat its own date in words.
     const calendar = table.querySelectorAll('tr').some(row =>
-      row.querySelectorAll('td, th').filter(cell => readDate(textLines(cell.innerHTML)[0] ?? '', today)).length >= 2)
+      new Set(row.querySelectorAll('td, th').map(cell => readDate(textLines(cell.innerHTML)[0] ?? '', today)).filter(Boolean)).size >= 2)
     if (!calendar || table.querySelector('table')) continue
     found.push(...readColumns(table, today))
     table.remove()

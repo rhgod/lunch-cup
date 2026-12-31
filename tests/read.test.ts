@@ -33,3 +33,9 @@ test('keeps a day total and leaves page furniture out of the last day', () => {
   expect(names(last)).toEqual(['Yayla Çorba', 'Et Sote', 'Bulgur Pilavı', 'Ayran'])
   expect(last.postedTotal).toBe(798)
 })
+
+test('is not fooled into columns by a holiday row that repeats its date', () => {
+  const row = (date: string) => `<tr><td>${date}</td><td>Yayla Çorba</td><td>Et Sote</td><td>Pilav</td><td>Ayran</td><td>-5000</td></tr>`
+  const page = `<table>${row('31.12.2026')}<tr><td>1.01.2027</td><td>1 Ocak</td><td>Yılbaşı</td><td>Tatil</td></tr>${row('4.01.2027')}</table>`
+  expect(readPage(page, today).map(menu => [menu.date, menu.postedTotal])).toEqual([['2026-12-31', -5000], ['2027-01-04', -5000]])
+})
