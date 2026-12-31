@@ -10,21 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          mkdir pages && cd pages
-          get() { curl -sSL -m 40 -A 'Mozilla/5.0 (compatible; lunch-cup menu reader)' -o "$1.html" -w "$1 %{http_code} %{size_download} %{time_total}\n" "$2" || echo "$1 failed"; }
-          {
-          get gaziantep https://www.gaziantep.edu.tr/yemek/
-          get ktu https://sks.ktu.edu.tr/yemeklistesi
-          get yyu https://www.yyu.edu.tr/yemek-listesi
-          get sinop https://sksdb.sinop.edu.tr/yemek-listesi/
-          get iuc https://sks.iuc.edu.tr/tr/yemeklistesi
-          get bingol https://sks.bingol.edu.tr/yemek-listesi
-          get munzur https://sks.munzur.edu.tr/yemek-listesi
-          get sivas https://www.cumhuriyet.edu.tr/yemeklistesi/index.php
-          get kilis https://sks.kilis.edu.tr/tr/page/5088
-          } 2>&1 | tee result.txt
-      - uses: actions/upload-artifact@v7
-        with:
-          name: pages
-          path: pages
-          retention-days: 1
+          get() { curl -sSL -m 20 "${@:3}" -A 'Mozilla/5.0 (compatible; lunch-cup menu reader)' -o /dev/null -w "$1 %{http_code} %{size_download}\n" "$2" 2>&1 || echo "$1 failed"; }
+          get yyu https://www.yyu.edu.tr/yemek-listesi --ciphers 'DEFAULT:!DHE' &
+          get trakya https://www.trakya.edu.tr/yemeklistesi &
+          get ksu https://yemeklistesi.ksu.edu.tr/ &
+          get mku https://yemekgosterim.mku.edu.tr/ &
+          get bozok https://yemek.bozok.edu.tr/ &
+          get comu https://yemek.comu.edu.tr/ &
+          wait
