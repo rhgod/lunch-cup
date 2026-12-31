@@ -54,7 +54,7 @@ const calories = /(\d{2,4})\s*(?:kcal|kkal|kalori|kal|cal)(?!\p{L})\.?/iu
 
 /** Reads "Et Haşlama 290 Kcal / Adana Kebap": the first choice, without allergen numbers. */
 export function readDish(text: string): ListedDish | null {
-  const choice = tidy(text).split(/ \/ | veya /i)[0].replace(/\([A-Z]\)|~/g, ' ')
+  const choice = tidy(text).replace(/\(\s*[A-Z](?:\s*,\s*[A-Z])*\s*\)?|~/g, ' ').split(/ \/ | veya /i)[0]
   const kcal = choice.match(calories)
   const name = tidy(choice.replace(calories, '').replace(/\(\s*[\d,.\s-]*\)/g, '').replace(/^[-•*:\d.)\s]+|[-•*:~(\s]+$|\s+[\d/]{3,}$|\s*\([A-Z,]*\)?\s*~?$/g, ''))
   if (!/\p{L}{3}/u.test(name) || name.length > 60) return null
