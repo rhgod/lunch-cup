@@ -1,0 +1,162 @@
+import { parse, type HTMLElement } from 'node-html-parser'
+import type { ListedDish } from './calories.ts'
+
+export interface ListedMenu {
+  date: string
+  /** In course order: soup, main, side, last. */
+  dishes: (ListedDish | null)[]
+  postedTotal?: number
+}
+
+const months = ['ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos', 'eylül', 'ekim', 'kasım', 'aralık']
+const weekdays = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi']
+const food = /çorba|pilav|makarna|ayran|köfte|kebab|kebap|tavuk|yoğurt|salata|fasul|nohut|tatlı|meyve|börek|cacık|komposto|turşu|sote|dolma|mantı|pide/i
+const closed = /tatil|yılbaşı|bayram|bilgi yok|menü yok/
+
+export const tidy = (text: string) => text.replace(/[\s\u00a0\u200b]+/g, ' ').trim()
+
+const lower = (text: string) => tidy(text).toLocaleLowerCase('tr')
+
+/**
+ * Reads a date at the start of a line: "4 Ocak 2027 Pazartesi", "4.01.2027", "04-01-2027" or "4 Ocak".
+ * A weekday that does not fit means a typo in the list.
+ */
+export function readDate(text: string, today: string): string | undefined {
+  const line = lower(text)
+  const numeric = line.match(/^(\d{1,2})[./-](\d{1,2})[./-](20\d\d)/)
+  const written = line.match(new RegExp(`^(\\d{1,2}) (${months.join('|')})(?!\\p{L})(?: (20\\d\\d))?`, 'u'))
+  let day: number, month: number, year: number | undefined
+  if (numeric) [day, month, year] = [Number(numeric[1]), Number(numeric[2]), Number(numeric[3])]
+  else if (written) [day, month, year] = [Number(written[1]), months.indexOf(written[2]) + 1, written[3] ? Number(written[3]) : undefined]
+  else return undefined
+  if (!year) {
+    // The nearest such month: a December day read in January belongs to last year.
+    const [thisYear, thisMonth] = today.split('-').map(Number)
+    year = thisYear + (month - thisMonth > 6 ? -1 : thisMonth - month > 6 ? 1 : 0)
+  }
+  const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  const parsed = new Date(`${date}T00:00Z`)
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return undefined
+  const weekday = line.match(/(?<!\p{L})(pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar)(?!\p{L})/u)?.[1]
+  if (weekday && weekdays[parsed.getUTCDay()] !== weekday) return undefined
+  return date
+}
+
+const titleCase = (text: string) =>
+  text.toLocaleLowerCase('tr').replace(/(^|[\s(/.+-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toLocaleUpperCase('tr'))
+
+const calories = /(\d{2,4})\s*(?:kcal|kkal|kalori|kal|cal)(?!\p{L})\.?/iu
+
+/** Reads "Et Haşlama 290 Kcal / Adana Kebap": the first choice, without allergen numbers. */
+export function readDish(text: string): ListedDish | null {
+  const choice = tidy(text).split(/ \/ | veya /i)[0]
+  const kcal = choice.match(calories)
+  const name = tidy(choice.replace(calories, '').replace(/\(\s*[\d,.\s-]*\)/g, '').replace(/^[-•*:\d.)\s]+|[-•*:(\s]+$/g, ''))
+  if (!/\p{L}{3}/u.test(name) || name.length > 60) return null
+  return kcal ? { name: titleCase(name), kcal: Number(kcal[1]) } : { name: titleCase(name) }
+}
+
+/** Puts the soup first, and a short menu such as "Etli Pilav, Ayran" into the right wells. */
+export function intoCourses(dishes: ListedDish[]): (ListedDish | null)[] {
+  const rest = [...dishes]
+  const soup = rest.findIndex(dish => /çorba|çorbası/i.test(dish.name))
+  const first = soup >= 0 ? rest.splice(soup, 1)[0] : rest.length >= 4 ? rest.shift()! : null
+  const last = rest.length > 1 ? rest.pop()! : null
+  return [first, rest[0] ?? null, rest[1] ?? null, last]
+}
+
+const onlyCalories = /^\(?\s*\d{2,4}\s*(?:kcal|kkal|kalori|kal|cal)\.?\s*\)?$/i
+const totalLine = /^(?:toplam|öğünlük)?\s*(?:kalori|enerji)?\s*:?\s*(-?\d{3,4})\s*(?:kcal|kkal|kalori|kal|cal)?\.?$|^(?:toplam|kalori)\D{0,12}(\d{3,4})/i
+
+/** Turns the lines listed under one date into a menu. */
+function toMenu(date: string, lines: string[]): ListedMenu | undefined {
+  const dishes: ListedDish[] = []
+  let postedTotal: number | undefined
+  if (closed.test(lower(lines.slice(0, 4).join(' ')))) return undefined
+  // Some lists put the whole menu in one cell, separated by commas.
+  const listed = lines.flatMap(line => {
+    const quoted = line.replaceAll('\\', '').match(/"(.+,.+)"/)?.[1] ?? line
+    return quoted.split(',').length >= 3 && !/\(\s*\d+\s*,/.test(quoted) ? quoted.split(',') : [line]
+  })
+  for (const line of listed) {
+    const text = tidy(line)
+    if (!text || weekdays.includes(lower(text))) continue
+    const total = text.match(totalLine)
+    const last = dishes.at(-1)
+    if (onlyCalories.test(text) && last && !last.kcal && dishes.length) {
+      last.kcal = Number(text.match(/\d+/)![0])
+      continue
+    }
+    if (total) {
+      const value = Number(total[1] ?? total[2])
+      if (Math.abs(value) >= 400) postedTotal = value
+      continue
+    }
+    if (dishes.length >= 6) break
+    const dish = readDish(text)
+    if (dish) dishes.push(dish)
+  }
+  if (dishes.length < 2 || !dishes.some(dish => food.test(dish.name))) return undefined
+  return { date, dishes: intoCourses(dishes), ...(postedTotal ? { postedTotal } : {}) }
+}
+
+const blocks = /<\/?(?:td|th|tr|li|p|div|br|h[1-6]|table|ul|ol|hr|section|article)\b[^>]*>/gi
+
+const textLines = (html: string) =>
+  parse(html.replace(blocks, '\n')).text.split('\n').map(tidy).filter(Boolean)
+
+/** Calendar tables: a row of dates, with each day's dishes underneath in the same column. */
+function readColumns(table: HTMLElement, today: string): ListedMenu[] {
+  const open = new Map<number, { date: string; lines: string[] }>()
+  const found: ListedMenu[] = []
+  const close = (column: number) => {
+    const day = open.get(column)
+    const menu = day && toMenu(day.date, day.lines)
+    if (menu) found.push(menu)
+    open.delete(column)
+  }
+  for (const row of table.querySelectorAll('tr')) {
+    row.querySelectorAll('td, th').forEach((cell, column) => {
+      const lines = textLines(cell.innerHTML)
+      const date = lines[0] ? readDate(lines[0], today) : undefined
+      if (date) {
+        close(column)
+        open.set(column, { date, lines: lines.slice(1) })
+      } else open.get(column)?.lines.push(...lines)
+    })
+  }
+  for (const column of [...open.keys()]) close(column)
+  return found
+}
+
+/** Finds every dated menu on a page, whether it is laid out as a list, a table or a calendar. */
+export function readPage(body: string, today: string): ListedMenu[] {
+  const page = parse(body.replace(/<!--[\s\S]*?-->/g, ''))
+  for (const element of page.querySelectorAll('script, style, nav, select, footer')) element.remove()
+  const found: ListedMenu[] = []
+  for (const table of page.querySelectorAll('table')) {
+    const calendar = table.querySelectorAll('tr').some(row =>
+      row.querySelectorAll('td, th').filter(cell => readDate(textLines(cell.innerHTML)[0] ?? '', today)).length >= 2)
+    if (!calendar || table.querySelector('table')) continue
+    found.push(...readColumns(table, today))
+    table.remove()
+  }
+
+  let day: { date: string; lines: string[] } | undefined
+  const close = () => {
+    const menu = day && toMenu(day.date, day.lines)
+    if (menu) found.push(menu)
+    day = undefined
+  }
+  for (const line of textLines(page.innerHTML)) {
+    const date = readDate(line, today)
+    if (date) {
+      close()
+      // The menu may start on the same line as its date.
+      const after = line.replace(/^\S+(?: \p{L}+(?: 20\d\d)?)?/u, '').replace(/^[\s,:-]*(?:pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar)?[\s,:-]*/iu, '')
+      day = { date, lines: after ? [after] : [] }
+    } else if (day && day.lines.length < 14) day.lines.push(line)
+  }
+  close()
+  return [...new Map(found.map(menu => [menu.date, menu])).values()].sort((a, b) => a.date.localeCompare(b.date))
+}
