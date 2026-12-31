@@ -81,7 +81,6 @@ function toMenu(date: string, lines: string[]): ListedMenu | undefined {
   for (const line of listed) {
     const text = tidy(line)
     if (!text || weekdays.includes(lower(text))) continue
-    const total = figure ? [text, String(figure)] : text.match(totalLine)
     const last = dishes.at(-1)
     const figure = onlyCalories.test(text) ? Number(text.match(/\d+/)![0]) : 0
     // A lone figure belongs to the dish above it, unless it is too big to be one dish.
@@ -89,6 +88,7 @@ function toMenu(date: string, lines: string[]): ListedMenu | undefined {
       last.kcal = figure
       continue
     }
+    const total = figure ? [text, String(figure)] : text.match(totalLine)
     if (total) {
       const value = Number(total[1] ?? total[2])
       if (Math.abs(value) >= 400) postedTotal = value
