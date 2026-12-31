@@ -14,6 +14,9 @@ const food = /çorba|pilav|makarna|ayran|köfte|kebab|kebap|tavuk|yoğurt|salata
 const closed = /tatil|yılbaşı|bayram|bilgi yok|menü yok/
 /** Page furniture that means the list is over. */
 const pageEnd = /copyright|©|çerez|kabul et|afiyet olsun|tüm hakları|^(?:next|previous|önceki|sonraki)\b/i
+/** Headings that sit between a date and its dishes, or right after them. */
+const heading = /^(?:(?:öğle|akşam)(?: yemeği)?|restaurant|restoran|kalori|standart menü|toplam kalori:?)$|yemek (?:listesi|menüsü)|yemekhane|kampüs|yerleşke|mahalle|daire|güncelleme|rezervasyon|oynatıcı|^konum|para yükle/i
+const breakfast = /zeytin(?!yağ)|reçel|haşlanmış yumurta/i
 
 export const tidy = (text: string) => text.replace(/[\s\u00a0\u200b]+/g, ' ').trim()
 
@@ -53,7 +56,7 @@ const calories = /(\d{2,4})\s*(?:kcal|kkal|kalori|kal|cal)(?!\p{L})\.?/iu
 export function readDish(text: string): ListedDish | null {
   const choice = tidy(text).split(/ \/ | veya /i)[0]
   const kcal = choice.match(calories)
-  const name = tidy(choice.replace(calories, '').replace(/\(\s*[\d,.\s-]*\)/g, '').replace(/^[-•*:\d.)\s]+|[-•*:(\s]+$/g, ''))
+  const name = tidy(choice.replace(calories, '').replace(/\(\s*[\d,.\s-]*\)/g, '').replace(/^[-•*:\d.)\s]+|[-•*:~(\s]+$|\s+[\d/]{3,}$|\s*\([A-Z,]*\)?\s*~?$/g, ''))
   if (!/\p{L}{3}/u.test(name) || name.length > 60) return null
   return kcal ? { name: titleCase(name), kcal: Number(kcal[1]) } : { name: titleCase(name) }
 }
@@ -70,8 +73,14 @@ export function intoCourses(dishes: ListedDish[]): (ListedDish | null)[] {
 const onlyCalories = /^\(?\s*\d{2,4}\s*(?:kcal|kkal|kalori|kal|cal)\.?\s*\)?$/i
 const totalLine = /^(?:toplam|öğünlük)?\s*(?:kalori|enerji)?\s*:?\s*(-?\d{3,4})\s*(?:kcal|kkal|kalori|kal|cal)?\.?$|^(?:toplam|kalori)\D{0,12}(\d{3,4})/i
 
+interface Found {
+  date: string
+  listed: ListedDish[]
+  postedTotal?: number
+}
+
 /** Turns the lines listed under one date into a menu. */
-function toMenu(date: string, lines: string[]): ListedMenu | undefined {
+function toMenu(date: string, lines: string[]): Found | undefined {
   const dishes: ListedDish[] = []
   let postedTotal: number | undefined
   if (closed.test(lower(lines.slice(0, 4).join(' ')))) return undefined
@@ -84,6 +93,7 @@ function toMenu(date: string, lines: string[]): ListedMenu | undefined {
     const text = tidy(line)
     if (!text || weekdays.includes(lower(text))) continue
     if (pageEnd.test(text)) break
+    if (heading.test(text)) continue
     const last = dishes.at(-1)
     const figure = onlyCalories.test(text) ? Number(text.match(/\d+/)![0]) : 0
     // A lone figure belongs to the dish above it, unless it is too big to be one dish.
@@ -103,18 +113,36 @@ function toMenu(date: string, lines: string[]): ListedMenu | undefined {
     if (dish) dishes.push(dish)
   }
   if (dishes.length < 2 || !dishes.some(dish => food.test(dish.name))) return undefined
-  return { date, dishes: intoCourses(dishes), ...(postedTotal ? { postedTotal } : {}) }
+  return { date, listed: dishes, ...(postedTotal ? { postedTotal } : {}) }
 }
 
-const blocks = /<\/?(?:td|th|tr|li|p|div|br|h[1-6]|table|ul|ol|hr|section|article)\b[^>]*>/gi
+/** What follows the last day on a page is not food, so no day is longer than the usual one. */
+function finish(found: Found[]): ListedMenu[] {
+  const counts = found.map(menu => menu.listed.length)
+  const usual = counts.toSorted((a, b) => counts.filter(n => n === b).length - counts.filter(n => n === a).length)[0]
+  const days = new Map<string, ListedMenu>()
+  for (const { listed, ...menu } of found) {
+    if (days.has(menu.date) || listed.some(dish => breakfast.test(dish.name))) continue
+    days.set(menu.date, { ...menu, dishes: intoCourses(listed.slice(0, usual)) })
+  }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+const blocks = /<\/?(?:td|th|tr|li|p|div|br|small|h[1-6]|table|ul|ol|hr|section|article)\b[^>]*>/gi
 
 const textLines = (html: string) =>
   parse(html.replace(blocks, '\n')).text.split('\n').map(tidy).filter(Boolean)
+    // Some pages put the unit in an element of its own.
+    .reduce<string[]>((lines, line) => {
+      if (/^(?:k?cal|kkal|kalori)$/i.test(line) && /^\d+$/.test(lines.at(-1) ?? '')) lines[lines.length - 1] += ` ${line}`
+      else lines.push(line)
+      return lines
+    }, [])
 
 /** Calendar tables: a row of dates, with each day's dishes underneath in the same column. */
-function readColumns(table: HTMLElement, today: string): ListedMenu[] {
+function readColumns(table: HTMLElement, today: string): Found[] {
   const open = new Map<number, { date: string; lines: string[] }>()
-  const found: ListedMenu[] = []
+  const found: Found[] = []
   const close = (column: number) => {
     const day = open.get(column)
     const menu = day && toMenu(day.date, day.lines)
@@ -139,7 +167,7 @@ function readColumns(table: HTMLElement, today: string): ListedMenu[] {
 export function readPage(body: string, today: string): ListedMenu[] {
   // Strip these as text: a malformed page must not take its menu down with them.
   const page = parse(body.replace(/<!--[\s\S]*?-->|<(script|style|select)\b[\s\S]*?<\/\1>/gi, ' '))
-  const found: ListedMenu[] = []
+  const found: Found[] = []
   for (const table of page.querySelectorAll('table')) {
     const calendar = table.querySelectorAll('tr').some(row =>
       row.querySelectorAll('td, th').filter(cell => readDate(textLines(cell.innerHTML)[0] ?? '', today)).length >= 2)
@@ -164,5 +192,5 @@ export function readPage(body: string, today: string): ListedMenu[] {
     } else if (day && day.lines.length < 14) day.lines.push(line)
   }
   close()
-  return [...new Map(found.map(menu => [menu.date, menu])).values()].sort((a, b) => a.date.localeCompare(b.date))
+  return finish(found)
 }

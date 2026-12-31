@@ -1,4 +1,4 @@
-import { horses, type HorseId } from './horses.ts'
+import { horses } from './horses.ts'
 import { totalKcal, type Menu, type RaceDay } from './menus.ts'
 
 /** Seconds a perfectly average menu takes from gate to finish. */
@@ -10,7 +10,7 @@ const typicalKcal = [135, 320, 285, 140]
 const heavyMeal = 1000
 
 export interface Runner {
-  id: HorseId
+  id: string
   menu: Menu
   backwards: boolean
   sleepy: boolean
@@ -40,7 +40,7 @@ export function randomFrom(text: string): () => number {
   }
 }
 
-function paces(date: string, id: HorseId, menu: Menu): number[] {
+function paces(date: string, id: string, menu: Menu): number[] {
   const random = randomFrom(`${date} ${id}`)
   const drowsiness = Math.min(0.22, Math.max(0, totalKcal(menu) - heavyMeal) / 1400)
   return typicalKcal.flatMap((typical, course) => {
@@ -53,7 +53,7 @@ function paces(date: string, id: HorseId, menu: Menu): number[] {
   })
 }
 
-function run(date: string, id: HorseId, menu: Menu): Runner {
+function run(date: string, id: string, menu: Menu): Runner {
   const pace = paces(date, id, menu)
   const track = [0]
   let position = 0

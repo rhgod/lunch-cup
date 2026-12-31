@@ -1,4 +1,4 @@
-import type { HorseId } from './horses.ts'
+// A horse id is the university's domain name.
 
 /** The four wells of the tray, which are also the four quarters of the track. */
 export const courses = ['Çorba', 'Ana yemek', 'Pilav', 'Son çeşit'] as const
@@ -17,7 +17,7 @@ export interface Menu {
   postedTotal?: number
 }
 
-export type RaceDay = Partial<Record<HorseId, Menu>>
+export type RaceDay = Partial<Record<string, Menu>>
 /** Keyed by date, YYYY-MM-DD. */
 export type Menus = Record<string, RaceDay>
 
