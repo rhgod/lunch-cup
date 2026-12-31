@@ -1,20 +1,16 @@
-name: Probe menu pages
+name: Survey university menu pages
 on:
   push:
     branches: ["claude/**"]
-    paths: [".github/workflows/probe.yml"]
+    paths: ["tmp-survey/**"]
 permissions:
   contents: read
 jobs:
-  probe:
+  survey:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - run: |
-          get() { curl -sSL -m 20 "${@:3}" -A 'Mozilla/5.0 (compatible; lunch-cup menu reader)' -o /dev/null -w "$1 %{http_code} %{size_download}\n" "$2" 2>&1 || echo "$1 failed"; }
-          get yyu https://www.yyu.edu.tr/yemek-listesi --ciphers 'DEFAULT:!DHE' &
-          get trakya https://www.trakya.edu.tr/yemeklistesi &
-          get ksu https://yemeklistesi.ksu.edu.tr/ &
-          get mku https://yemekgosterim.mku.edu.tr/ &
-          get bozok https://yemek.bozok.edu.tr/ &
-          get comu https://yemek.comu.edu.tr/ &
-          wait
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node "--tls-cipher-list=DEFAULT:!DHE" tmp-survey/survey.mjs

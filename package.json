@@ -1,0 +1,23 @@
+{
+  "name": "lunch-cup",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "collect": "node \"--tls-cipher-list=DEFAULT:!DHE\" scripts/collect-menus.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "node-html-parser": "^9.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/kanit": "^6.0.2"
+  }
+}
